@@ -15,6 +15,7 @@ from theme import (
     export_theme,
     import_theme,
     load_theme,
+    merge_theme,
     reset_theme,
     save_theme,
 )
@@ -116,9 +117,11 @@ def render_button_icon(icon_key):
             output_format="PNG",
         )
 
-
 if "theme" not in st.session_state:
     st.session_state.theme = load_theme(BASE_DIR)
+
+st.session_state.theme = merge_theme(st.session_state.theme)
+
 theme = st.session_state.theme
 apply_theme(theme)
 
