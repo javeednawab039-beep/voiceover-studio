@@ -179,9 +179,189 @@ with tab_create:
 
     with right:
         language = st.selectbox("Language", ["English", "Urdu", "Arabic","Quran Recitation"])
-        if language == "Quran Recitation":
-    # Yahan Quran API ka naya code aayega
-    pass
+       # ==========================================
+# QURAN RECITATION INTERFACE
+# ==========================================
+
+if language == "Quran Recitation":
+
+    from tts_engine import (
+        get_quran_surahs,
+        get_quran_reciters,
+        get_quran_verses,
+        get_quran_ayah_audio,
+    )
+
+    st.subheader("🕌 Quran Recitation")
+
+    st.caption(
+        "Listen to original Quran recitations "
+        "by verified Qaris."
+    )
+
+    try:
+        surahs = get_quran_surahs()
+        reciters = get_quran_reciters()
+
+        preferred_names = [
+            "Mishary",
+            "AbdulBaset",
+            "Husary",
+        ]
+
+        selected_reciters = []
+
+        for name in preferred_names:
+            match = next(
+                (
+                    r for r in reciters
+                    if name.lower() in r["reciter_name"].lower()
+                ),
+                None,
+            )
+            if match:
+                selected_reciters.append(match)
+
+        if not selected_reciters:
+            selected_reciters = reciters[:3]
+
+        if not selected_reciters:
+            st.error("No Quran reciters available.")
+            st.stop()
+
+        qari = st.selectbox(
+            "Select Qari",
+            selected_reciters,
+            format_func=lambda r: (
+                f"{r['reciter_name']} "
+                f"({r.get('style') or 'Recitation'})"
+            ),
+        )
+
+        surah = st.selectbox(
+            "Select Surah",
+            surahs,
+            format_func=lambda s: (
+                f"{s['id']}. {s['name_simple']} "
+                f"— {s['name_arabic']}"
+            ),
+        )
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+            start_ayah = st.number_input(
+                "Start Ayah",
+                min_value=1,
+                max_value=surah["verses_count"],
+                value=1,
+                step=1,
+                key=f"quran_start_{surah['id']}",
+            )
+
+        with col2:
+            end_ayah = st.number_input(
+                "End Ayah",
+                min_value=int(start_ayah),
+                max_value=surah["verses_count"],
+                value=int(start_ayah),
+                step=1,
+                key=f"quran_end_{surah['id']}_{start_ayah}",
+            )
+
+        st.divider()
+
+        if st.button(
+            "🔊 Generate Quran Recitation",
+            type="primary",
+            use_container_width=True,
+        ):
+
+            with st.spinner("Loading Quran recitation..."):
+
+                verses = get_quran_verses(
+                    surah["id"],
+                    int(start_ayah),
+                    int(end_ayah),
+                )
+
+                audio_items = []
+
+                for verse in verses:
+                    ayah_number = verse["verse_number"]
+
+                    audio_url = get_quran_ayah_audio(
+                        qari["id"],
+                        surah["id"],
+                        ayah_number,
+                    )
+
+                    if not audio_url:
+                        st.error(
+                            f"Audio unavailable for Ayah "
+                            f"{ayah_number}."
+                        )
+                        st.stop()
+
+                    audio_items.append({
+                        "ayah": ayah_number,
+                        "text": verse["text_uthmani"],
+                        "url": audio_url,
+                    })
+
+                st.session_state["quran_audio"] = {
+                    "surah": surah["name_simple"],
+                    "qari": qari["reciter_name"],
+                    "items": audio_items,
+                }
+
+        result = st.session_state.get("quran_audio")
+
+        if result:
+            st.success("Quran Recitation Ready!")
+
+            st.write(
+                f"**Surah:** {result['surah']}"
+            )
+
+            st.write(
+                f"**Qari:** {result['qari']}"
+            )
+
+            for item in result["items"]:
+
+                st.markdown(
+                    f"""
+                    <div dir="rtl" translate="no"
+                    style="
+                        font-size:30px;
+                        text-align:right;
+                        line-height:2.3;
+                        padding:15px;
+                    ">
+                    {item['text']}
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+
+                st.caption(f"Ayah {item['ayah']}")
+
+                st.audio(item["url"], format="audio/mp3")
+
+            st.caption(
+                "Quran recitation provided by "
+                "Quran Foundation."
+            )
+
+    except Exception:
+        st.error(
+            "Quran Recitation could not connect. "
+            "Please check your API credentials, "
+            "environment and approved permissions."
+        )
+
+    st.stop()
 else:
     # Yahan existing voice selection ka code aayega
         voice_options = PREFERRED_VOICES[language]
