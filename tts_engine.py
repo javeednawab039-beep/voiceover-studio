@@ -133,3 +133,138 @@ async def synthesize_chunks(
                 text=f"Synthesizing section {index + 1} of {total}...",
             )
     return output_parts
+# ==========================================
+# QURAN FOUNDATION API INTEGRATION
+# ==========================================
+
+import time
+import requests
+import streamlit as st
+from requests.auth import HTTPBasicAuth
+
+
+QURAN_ENVIRONMENTS = {
+    "production": {
+        "auth": "https://oauth2.quran.foundation",
+        "api": "https://apis.quran.foundation/content/api/v4",
+    },
+    "prelive": {
+        "auth": "https://prelive-oauth2.quran.foundation",
+        "api": "https://apis-prelive.quran.foundation/content/api/v4",
+    },
+}
+
+
+def get_quran_config():
+    client_id = st.secrets["QF_CLIENT_ID"]
+    client_secret = st.secrets["QF_CLIENT_SECRET"]
+    env = st.secrets.get("QF_ENV", "production")
+
+    if env not in QURAN_ENVIRONMENTS:
+        raise ValueError("Invalid Quran API environment.")
+
+    return (
+        client_id,
+        client_secret,
+        QURAN_ENVIRONMENTS[env],
+    )
+
+
+@st.cache_data(ttl=3300, show_spinner=False)
+def get_quran_token(client_id, client_secret, auth_url):
+    response = requests.post(
+        f"{auth_url}/oauth2/token",
+        auth=HTTPBasicAuth(client_id, client_secret),
+        data={
+            "grant_type": "client_credentials",
+            "scope": "content.quran.read content.audio.read",
+        },
+        timeout=30,
+    )
+    response.raise_for_status()
+    return response.json()["access_token"]
+
+
+def quran_request(endpoint, params=None):
+    client_id, client_secret, urls = get_quran_config()
+
+    for attempt in range(2):
+        token = get_quran_token(
+            client_id,
+            client_secret,
+            urls["auth"],
+        )
+
+        response = requests.get(
+            f"{urls['api']}/{endpoint}",
+            headers={
+                "x-auth-token": token,
+                "x-client-id": client_id,
+            },
+            params=params,
+            timeout=30,
+        )
+
+        if response.status_code == 401 and attempt == 0:
+            get_quran_token.clear()
+            continue
+
+        response.raise_for_status()
+        return response.json()
+
+    raise RuntimeError("Quran API authentication failed.")
+
+
+@st.cache_data(ttl=86400, show_spinner=False)
+def get_quran_surahs():
+    return quran_request(
+        "chapters",
+        {"language": "en"},
+    )["chapters"]
+
+
+@st.cache_data(ttl=86400, show_spinner=False)
+def get_quran_reciters():
+    return quran_request(
+        "resources/recitations",
+        {"language": "en"},
+    )["recitations"]
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def get_quran_verses(surah, start, end):
+    data = quran_request(
+        "verses/by_range",
+        {
+            "from": f"{surah}:{start}",
+            "to": f"{surah}:{end}",
+            "fields": "text_uthmani",
+            "per_page": 50,
+        },
+    )
+    return data["verses"]
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def get_quran_ayah_audio(reciter_id, surah, ayah):
+    data = quran_request(
+        f"recitations/{reciter_id}/by_ayah/{surah}:{ayah}"
+    )
+
+    audio_files = data["audio_files"]
+
+    if not audio_files:
+        return None
+
+    url = audio_files[0]["url"]
+
+    if url.startswith("//"):
+        return "https:" + url
+
+    if url.startswith("https://"):
+        return url
+
+    if url.startswith("http://"):
+        return "https://" + url[7:]
+
+    return "https://verses.quran.foundation/" + url.lstrip("/")
