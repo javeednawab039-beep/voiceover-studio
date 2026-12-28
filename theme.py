@@ -14,7 +14,6 @@ DEFAULT_THEME = {
     "background_darkness": 40,
     "background_blur": 0,
     "colors": {
-        "background": "#0b1020",
         "panel": "#151c2e",
         "text": "#f4f7ff",
         "accent": "#7c3aed",
