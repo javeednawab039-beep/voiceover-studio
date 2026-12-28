@@ -70,9 +70,9 @@ def import_theme(theme: dict) -> dict:
 
 
 def apply_theme(theme: dict) -> None:
+    theme = merge_theme(theme)
+
     base = Path(__file__).resolve().parent
-    background = base / theme["background_image"] if theme.get("background_image") else None
-    bg_css = ""
     if background and background.exists():
         import base64
 
