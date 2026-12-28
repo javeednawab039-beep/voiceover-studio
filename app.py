@@ -178,7 +178,12 @@ with tab_create:
         c3.metric("Est. duration", f"{estimated:.1f}s")
 
     with right:
-        language = st.selectbox("Language", ["English", "Urdu", "Arabic"])
+        language = st.selectbox("Language", ["English", "Urdu", "Arabic","Quran Recitation"])
+        if language == "Quran Recitation":
+    # Yahan Quran API ka naya code aayega
+    pass
+else:
+    # Yahan existing voice selection ka code aayega
         voice_options = PREFERRED_VOICES[language]
         voice_label = st.selectbox(
             "Voice",
