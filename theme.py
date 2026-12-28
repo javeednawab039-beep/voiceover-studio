@@ -19,13 +19,12 @@ DEFAULT_THEME = {
         "accent": "#7c3aed",
         "button": "#7c3aed",
         "button_hover": "#9f67ff",
-    },
-    "icons": {"generate": "", "download": "", "preview": ""},
-    "icon_sizes": {"generate": 22, "download": 22, "preview": 22},
-    "icon_radii": {"generate": 8, "download": 8, "preview": 8},
-    "custom_css": "",
+  },
+"icons": {"generate": "", "download": "assets/download.png", "preview": ""},
+"icon_sizes": {"generate": 22, "download": 22, "preview": 22},
+"icon_radii": {"generate": 8, "download": 8, "preview": 8},
+"custom_css": "",
 }
-
 
 def load_theme(base_dir: Path) -> dict:
     theme_path = base_dir / "theme.json"
