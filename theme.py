@@ -11,7 +11,7 @@ DEFAULT_THEME = {
     "font": "Inter",
     "font_size": 16,
     "background_image": "assets/background.jpg",
-    "background_darkness": 40,
+    "background_darkness": 20,
     "background_blur": 0,
     "colors": {
         "panel": "#151c2e",
@@ -21,7 +21,7 @@ DEFAULT_THEME = {
         "button_hover": "#9f67ff",
   },
 "icons": {"generate": "", "download": "assets/download.png", "preview": ""},
-"icon_sizes": {"generate": 22, "download": 22, "preview": 22},
+"icon_sizes": {"generate": 10, "download": 10, "preview": 10},
 "icon_radii": {"generate": 8, "download": 8, "preview": 8},
 "custom_css": "",
 }
