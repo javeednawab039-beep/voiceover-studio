@@ -10,9 +10,9 @@ DEFAULT_THEME = {
     "logo": "",
     "font": "Inter",
     "font_size": 16,
-    "background_image": "",
-    "background_darkness": 78,
-    "background_blur": 8,
+    "background_image": "assets/background.jpg",
+    "background_darkness": 40,
+    "background_blur": 0,
     "colors": {
         "background": "#0b1020",
         "panel": "#151c2e",
