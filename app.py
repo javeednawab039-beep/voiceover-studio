@@ -179,240 +179,240 @@ with tab_create:
 
     with right:
         language = st.selectbox("Language", ["English", "Urdu", "Arabic","Quran Recitation"])
-       # ==========================================
-# QURAN RECITATION INTERFACE
-# ==========================================
+        # ==========================================
+        # QURAN RECITATION INTERFACE
+        # ==========================================
 
-if language == "Quran Recitation":
+        if language == "Quran Recitation":
 
-    from tts_engine import (
-        get_quran_surahs,
-        get_quran_reciters,
-        get_quran_verses,
-        get_quran_ayah_audio,
-    )
-
-    st.subheader("🕌 Quran Recitation")
-
-    st.caption(
-        "Listen to original Quran recitations "
-        "by verified Qaris."
-    )
-
-    try:
-        surahs = get_quran_surahs()
-        reciters = get_quran_reciters()
-
-        preferred_names = [
-            "Mishary",
-            "AbdulBaset",
-            "Husary",
-        ]
-
-        selected_reciters = []
-
-        for name in preferred_names:
-            match = next(
-                (
-                    r for r in reciters
-                    if name.lower() in r["reciter_name"].lower()
-                ),
-                None,
-            )
-            if match:
-                selected_reciters.append(match)
-
-        if not selected_reciters:
-            selected_reciters = reciters[:3]
-
-        if not selected_reciters:
-            st.error("No Quran reciters available.")
-            st.stop()
-
-        qari = st.selectbox(
-            "Select Qari",
-            selected_reciters,
-            format_func=lambda r: (
-                f"{r['reciter_name']} "
-                f"({r.get('style') or 'Recitation'})"
-            ),
-        )
-
-        surah = st.selectbox(
-            "Select Surah",
-            surahs,
-            format_func=lambda s: (
-                f"{s['id']}. {s['name_simple']} "
-                f"— {s['name_arabic']}"
-            ),
-        )
-
-        col1, col2 = st.columns(2)
-
-        with col1:
-            start_ayah = st.number_input(
-                "Start Ayah",
-                min_value=1,
-                max_value=surah["verses_count"],
-                value=1,
-                step=1,
-                key=f"quran_start_{surah['id']}",
+            from tts_engine import (
+                get_quran_surahs,
+                get_quran_reciters,
+                get_quran_verses,
+                get_quran_ayah_audio,
             )
 
-        with col2:
-            end_ayah = st.number_input(
-                "End Ayah",
-                min_value=int(start_ayah),
-                max_value=surah["verses_count"],
-                value=int(start_ayah),
-                step=1,
-                key=f"quran_end_{surah['id']}_{start_ayah}",
-            )
-
-        st.divider()
-
-        if st.button(
-            "🔊 Generate Quran Recitation",
-            type="primary",
-            use_container_width=True,
-        ):
-
-            with st.spinner("Loading Quran recitation..."):
-
-                verses = get_quran_verses(
-                    surah["id"],
-                    int(start_ayah),
-                    int(end_ayah),
-                )
-
-                audio_items = []
-
-                for verse in verses:
-                    ayah_number = verse["verse_number"]
-
-                    audio_url = get_quran_ayah_audio(
-                        qari["id"],
-                        surah["id"],
-                        ayah_number,
-                    )
-
-                    if not audio_url:
-                        st.error(
-                            f"Audio unavailable for Ayah "
-                            f"{ayah_number}."
-                        )
-                        st.stop()
-
-                    audio_items.append({
-                        "ayah": ayah_number,
-                        "text": verse["text_uthmani"],
-                        "url": audio_url,
-                    })
-
-                st.session_state["quran_audio"] = {
-                    "surah": surah["name_simple"],
-                    "qari": qari["reciter_name"],
-                    "items": audio_items,
-                }
-
-        result = st.session_state.get("quran_audio")
-
-        if result:
-            st.success("Quran Recitation Ready!")
-
-            st.write(
-                f"**Surah:** {result['surah']}"
-            )
-
-            st.write(
-                f"**Qari:** {result['qari']}"
-            )
-
-            for item in result["items"]:
-
-                st.markdown(
-                    f"""
-                    <div dir="rtl" translate="no"
-                    style="
-                        font-size:30px;
-                        text-align:right;
-                        line-height:2.3;
-                        padding:15px;
-                    ">
-                    {item['text']}
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
-                )
-
-                st.caption(f"Ayah {item['ayah']}")
-
-                st.audio(item["url"], format="audio/mp3")
+            st.subheader("🕌 Quran Recitation")
 
             st.caption(
-                "Quran recitation provided by "
-                "Quran Foundation."
+                "Listen to original Quran recitations "
+                "by verified Qaris."
             )
 
-    except Exception:
-        st.error(
-            "Quran Recitation could not connect. "
-            "Please check your API credentials, "
-            "environment and approved permissions."
-        )
+            try:
+                surahs = get_quran_surahs()
+                reciters = get_quran_reciters()
 
-    st.stop()
-else:
-    # Yahan existing voice selection ka code aayega
-        voice_options = PREFERRED_VOICES[language]
-        voice_label = st.selectbox(
-            "Voice",
-            list(voice_options.keys()),
-            format_func=lambda label: f"{label}",
-        )
-        voice_name = voice_options[voice_label]
+                preferred_names = [
+                    "Mishary",
+                    "AbdulBaset",
+                    "Husary",
+                ]
 
-        preset_name = st.selectbox("Select Viral Style", list(PRESETS.keys()), key="preset_name")
-        preset = PRESETS[preset_name]
-        if "active_preset" not in st.session_state:
-            st.session_state.active_preset = preset_name
-        if st.session_state.active_preset != preset_name:
-            st.session_state.pitch = preset["pitch"]
-            st.session_state.speed = preset["rate"]
-            st.session_state.volume = preset["volume"]
-            st.session_state.active_preset = preset_name
+                selected_reciters = []
 
-        pitch = st.slider("Pitch (Hz)", -20, 10, st.session_state.get("pitch", preset["pitch"]), key="pitch")
-        speed = st.slider("Speed (%)", -25, 25, st.session_state.get("speed", preset["rate"]), key="speed")
-        volume = st.slider("Volume (%)", -50, 50, st.session_state.get("volume", preset["volume"]), key="volume")
+                for name in preferred_names:
+                    match = next(
+                        (
+                            r for r in reciters
+                            if name.lower() in r["reciter_name"].lower()
+                        ),
+                        None,
+                    )
+                    if match:
+                        selected_reciters.append(match)
 
-        st.markdown("**Voice preview**")
-        preview_icon_col, preview_button_col = st.columns([0.15, 0.85])
-        with preview_icon_col:
-            render_button_icon("preview")
-        with preview_button_col:
-            preview_button = st.button("🔊 Preview voice", use_container_width=True)
-        if preview_button:
-            if not clean_text:
-                st.warning("Write a little text first to preview the voice.")
-            else:
-                preview = preview_text(clean_text)
-                try:
-                    with st.spinner("Loading voice preview..."):
-                        preview_bytes = run_async(
-                            synthesize_preview(
-                                preview,
-                                voice_name,
-                                format_signed(pitch, "Hz"),
-                                format_signed(speed, "%"),
-                                format_signed(volume, "%"),
-                            )
+                if not selected_reciters:
+                    selected_reciters = reciters[:3]
+
+                if not selected_reciters:
+                    st.error("No Quran reciters available.")
+                    st.stop()
+
+                qari = st.selectbox(
+                    "Select Qari",
+                    selected_reciters,
+                    format_func=lambda r: (
+                        f"{r['reciter_name']} "
+                        f"({r.get('style') or 'Recitation'})"
+                    ),
+                )
+
+                surah = st.selectbox(
+                    "Select Surah",
+                    surahs,
+                    format_func=lambda s: (
+                        f"{s['id']}. {s['name_simple']} "
+                        f"— {s['name_arabic']}"
+                    ),
+                )
+
+                col1, col2 = st.columns(2)
+
+                with col1:
+                    start_ayah = st.number_input(
+                        "Start Ayah",
+                        min_value=1,
+                        max_value=surah["verses_count"],
+                        value=1,
+                        step=1,
+                        key=f"quran_start_{surah['id']}",
+                    )
+
+                with col2:
+                    end_ayah = st.number_input(
+                        "End Ayah",
+                        min_value=int(start_ayah),
+                        max_value=surah["verses_count"],
+                        value=int(start_ayah),
+                        step=1,
+                        key=f"quran_end_{surah['id']}_{start_ayah}",
+                    )
+
+                st.divider()
+
+                if st.button(
+                    "🔊 Generate Quran Recitation",
+                    type="primary",
+                    use_container_width=True,
+                ):
+
+                    with st.spinner("Loading Quran recitation..."):
+
+                        verses = get_quran_verses(
+                            surah["id"],
+                            int(start_ayah),
+                            int(end_ayah),
                         )
-                    st.session_state.preview_audio = preview_bytes
-                except Exception as exc:
-                    st.error(f"Preview failed: {exc}")
-        if st.session_state.get("preview_audio"):
-            st.audio(st.session_state.preview_audio, format="audio/mp3")
+
+                        audio_items = []
+
+                        for verse in verses:
+                            ayah_number = verse["verse_number"]
+
+                            audio_url = get_quran_ayah_audio(
+                                qari["id"],
+                                surah["id"],
+                                ayah_number,
+                            )
+
+                            if not audio_url:
+                                st.error(
+                                    f"Audio unavailable for Ayah "
+                                    f"{ayah_number}."
+                                )
+                                st.stop()
+
+                            audio_items.append({
+                                "ayah": ayah_number,
+                                "text": verse["text_uthmani"],
+                                "url": audio_url,
+                            })
+
+                        st.session_state["quran_audio"] = {
+                            "surah": surah["name_simple"],
+                            "qari": qari["reciter_name"],
+                            "items": audio_items,
+                        }
+
+                result = st.session_state.get("quran_audio")
+
+                if result:
+                    st.success("Quran Recitation Ready!")
+
+                    st.write(
+                        f"**Surah:** {result['surah']}"
+                    )
+
+                    st.write(
+                        f"**Qari:** {result['qari']}"
+                    )
+
+                    for item in result["items"]:
+
+                        st.markdown(
+                            f"""
+                            <div dir="rtl" translate="no"
+                            style="
+                                font-size:30px;
+                                text-align:right;
+                                line-height:2.3;
+                                padding:15px;
+                            ">
+                            {item['text']}
+                            </div>
+                            """,
+                            unsafe_allow_html=True,
+                        )
+
+                        st.caption(f"Ayah {item['ayah']}")
+
+                        st.audio(item["url"], format="audio/mp3")
+
+                    st.caption(
+                        "Quran recitation provided by "
+                        "Quran Foundation."
+                    )
+
+            except Exception:
+                st.error(
+                    "Quran Recitation could not connect. "
+                    "Please check your API credentials, "
+                    "environment and approved permissions."
+                )
+
+            st.stop()
+        else:
+            # Yahan existing voice selection ka code aayega
+            voice_options = PREFERRED_VOICES[language]
+            voice_label = st.selectbox(
+                "Voice",
+                list(voice_options.keys()),
+                format_func=lambda label: f"{label}",
+            )
+            voice_name = voice_options[voice_label]
+
+            preset_name = st.selectbox("Select Viral Style", list(PRESETS.keys()), key="preset_name")
+            preset = PRESETS[preset_name]
+            if "active_preset" not in st.session_state:
+                st.session_state.active_preset = preset_name
+            if st.session_state.active_preset != preset_name:
+                st.session_state.pitch = preset["pitch"]
+                st.session_state.speed = preset["rate"]
+                st.session_state.volume = preset["volume"]
+                st.session_state.active_preset = preset_name
+
+            pitch = st.slider("Pitch (Hz)", -20, 10, st.session_state.get("pitch", preset["pitch"]), key="pitch")
+            speed = st.slider("Speed (%)", -25, 25, st.session_state.get("speed", preset["rate"]), key="speed")
+            volume = st.slider("Volume (%)", -50, 50, st.session_state.get("volume", preset["volume"]), key="volume")
+
+            st.markdown("**Voice preview**")
+            preview_icon_col, preview_button_col = st.columns([0.15, 0.85])
+            with preview_icon_col:
+                render_button_icon("preview")
+            with preview_button_col:
+                preview_button = st.button("🔊 Preview voice", use_container_width=True)
+            if preview_button:
+                if not clean_text:
+                    st.warning("Write a little text first to preview the voice.")
+                else:
+                    preview = preview_text(clean_text)
+                    try:
+                        with st.spinner("Loading voice preview..."):
+                            preview_bytes = run_async(
+                                synthesize_preview(
+                                    preview,
+                                    voice_name,
+                                    format_signed(pitch, "Hz"),
+                                    format_signed(speed, "%"),
+                                    format_signed(volume, "%"),
+                                )
+                            )
+                        st.session_state.preview_audio = preview_bytes
+                    except Exception as exc:
+                        st.error(f"Preview failed: {exc}")
+            if st.session_state.get("preview_audio"):
+                st.audio(st.session_state.preview_audio, format="audio/mp3")
 
     st.markdown("---")
     generate_col, download_col = st.columns([1, 1])
