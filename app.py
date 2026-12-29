@@ -29,6 +29,11 @@ from tts_engine import (
     split_text_at_boundaries,
     synthesize_chunks,
     synthesize_preview,
+    get_quran_surahs,
+    get_quran_reciters,
+    get_quran_verses,
+    get_quran_surah_audio,
+    fetch_quran_audio_bytes,
 )
 
 
@@ -162,15 +167,36 @@ with tab_create:
 
     st.markdown("Create natural, studio-quality voiceovers in English, Urdu and Arabic.")
 
+    language = st.selectbox(
+        "Language",
+        ["English", "Urdu", "Arabic", "Quran Recitation"],
+        key="language",
+    )
     left, right = st.columns([1.25, 0.75], gap="large")
 
     with left:
-        text = st.text_area(
-            "Script",
-            height=330,
-            placeholder="Paste or write your script here...",
-            key="script_text",
-        )
+        if language != "Quran Recitation":
+            text = st.text_area(
+                "Script",
+                height=330,
+                placeholder="Paste or write your script here...",
+                key="script_text",
+            )
+        else:
+            text = ""
+            st.markdown("### Selected Arabic Quran text")
+            verses = st.session_state.get("quran_selected_verses", [])
+            if verses:
+                for verse in verses:
+                    exact_text = verse.get("text_uthmani", "")
+                    st.markdown(
+                        f"<div translate='no' style='direction:rtl;text-align:right;"
+                        f"font-size:1.35rem;line-height:2.1;margin-bottom:1rem;'>"
+                        f"{html.escape(exact_text)}</div>",
+                        unsafe_allow_html=True,
+                    )
+            else:
+                st.info("Select a Surah and Ayah range to retrieve the authentic Arabic text.")
         clean_text = sanitize_speech_text(text)
         char_count = len(text)
         word_count = len(re.findall(r"\b[\w\u0600-\u06FF]+\b", text, flags=re.UNICODE))
@@ -181,133 +207,234 @@ with tab_create:
         c3.metric("Est. duration", f"{estimated:.1f}s")
 
     with right:
-        language = st.selectbox("Language", ["English", "Urdu", "Arabic"])
-        voice_options = PREFERRED_VOICES[language]
-        voice_label = st.selectbox(
-            "Voice",
-            list(voice_options.keys()),
-            format_func=lambda label: f"{label}",
-        )
-        voice_name = voice_options[voice_label]
+        if language != "Quran Recitation":
+            voice_options = PREFERRED_VOICES[language]
+            voice_label = st.selectbox(
+                "Voice",
+                list(voice_options.keys()),
+                format_func=lambda label: f"{label}",
+            )
+            voice_name = voice_options[voice_label]
 
-        preset_name = st.selectbox("Select Viral Style", list(PRESETS.keys()), key="preset_name")
-        preset = PRESETS[preset_name]
-        if "active_preset" not in st.session_state:
-            st.session_state.active_preset = preset_name
-        if st.session_state.active_preset != preset_name:
-            st.session_state.pitch = preset["pitch"]
-            st.session_state.speed = preset["rate"]
-            st.session_state.volume = preset["volume"]
-            st.session_state.active_preset = preset_name
+            preset_name = st.selectbox("Select Viral Style", list(PRESETS.keys()), key="preset_name")
+            preset = PRESETS[preset_name]
+            if "active_preset" not in st.session_state:
+                st.session_state.active_preset = preset_name
+            if st.session_state.active_preset != preset_name:
+                st.session_state.pitch = preset["pitch"]
+                st.session_state.speed = preset["rate"]
+                st.session_state.volume = preset["volume"]
+                st.session_state.active_preset = preset_name
 
-        pitch = st.slider("Pitch (Hz)", -20, 10, st.session_state.get("pitch", preset["pitch"]), key="pitch")
-        speed = st.slider("Speed (%)", -25, 25, st.session_state.get("speed", preset["rate"]), key="speed")
-        volume = st.slider("Volume (%)", -50, 50, st.session_state.get("volume", preset["volume"]), key="volume")
+            pitch = st.slider("Pitch (Hz)", -20, 10, st.session_state.get("pitch", preset["pitch"]), key="pitch")
+            speed = st.slider("Speed (%)", -25, 25, st.session_state.get("speed", preset["rate"]), key="speed")
+            volume = st.slider("Volume (%)", -50, 50, st.session_state.get("volume", preset["volume"]), key="volume")
 
-        st.markdown("**Voice preview**")
-        preview_icon_col, preview_button_col = st.columns([0.15, 0.85])
-        with preview_icon_col:
-            render_button_icon("preview")
-        with preview_button_col:
-            preview_button = st.button("🔊 Preview voice", use_container_width=True)
-        if preview_button:
-            if not clean_text:
-                st.warning("Write a little text first to preview the voice.")
-            else:
-                preview = preview_text(clean_text)
-                try:
-                    with st.spinner("Loading voice preview..."):
-                        preview_bytes = run_async(
-                            synthesize_preview(
-                                preview,
+            st.markdown("**Voice preview**")
+            preview_icon_col, preview_button_col = st.columns([0.15, 0.85])
+            with preview_icon_col:
+                render_button_icon("preview")
+            with preview_button_col:
+                preview_button = st.button("🔊 Preview voice", use_container_width=True)
+            if preview_button:
+                if not clean_text:
+                    st.warning("Write a little text first to preview the voice.")
+                else:
+                    preview = preview_text(clean_text)
+                    try:
+                        with st.spinner("Loading voice preview..."):
+                            preview_bytes = run_async(
+                                synthesize_preview(
+                                    preview,
+                                    voice_name,
+                                    format_signed(pitch, "Hz"),
+                                    format_signed(speed, "%"),
+                                    format_signed(volume, "%"),
+                                )
+                            )
+                        st.session_state.preview_audio = preview_bytes
+                    except Exception as exc:
+                        st.error(f"Preview failed: {exc}")
+                if st.session_state.get("preview_audio"):
+                    st.audio(st.session_state.preview_audio, format="audio/mp3")
+        else:
+            try:
+                surahs = get_quran_surahs()
+                reciters = get_quran_reciters()
+                if len(surahs) != 114:
+                    st.warning(
+                        f"Quran Foundation returned {len(surahs)} Surahs. Production credentials "
+                        "are required for the complete 114-Surah dataset."
+                    )
+                reciter_options = {
+                    f"{r.get('translated_name', {}).get('name') or r.get('reciter_name') or 'Unknown'} — "
+                    f"{r.get('style') or 'Style unavailable'}": r["id"]
+                    for r in reciters
+                }
+                selected_reciter_label = st.selectbox(
+                    "Qari / Recitation",
+                    list(reciter_options.keys()),
+                    key="quran_reciter",
+                )
+                reciter_id = reciter_options[selected_reciter_label]
+                surah_options = {
+                    f"{s['id']}. {s['name_arabic']} — {s['name_simple']} "
+                    f"({s['translated_name']['name']}, {s['verses_count']} Ayahs)": s
+                    for s in surahs
+                }
+                selected_surah_label = st.selectbox(
+                    "Surah",
+                    list(surah_options.keys()),
+                    key="quran_surah",
+                )
+                surah = surah_options[selected_surah_label]
+                ayah_count = surah["verses_count"]
+                start_ayah = st.number_input(
+                    "Starting Ayah", min_value=1, max_value=ayah_count, value=1, step=1
+                )
+                end_ayah = st.number_input(
+                    "Ending Ayah", min_value=1, max_value=ayah_count, value=1, step=1
+                )
+                if start_ayah > end_ayah:
+                    st.error("Starting Ayah must be less than or equal to Ending Ayah.")
+                else:
+                    verses = get_quran_verses(surah["id"], start_ayah, end_ayah)
+                    audio_by_verse = get_quran_surah_audio(reciter_id, surah["id"])
+                    selected_key = f"{surah['id']}:{start_ayah}"
+                    selected_url = audio_by_verse.get(selected_key)
+                    st.session_state.quran_selected_url = selected_url
+                    st.session_state.quran_selected_key = selected_key
+                    st.session_state.quran_selected_range = (
+                        surah["id"], start_ayah, end_ayah
+                    )
+                    st.session_state.quran_selected_audio = audio_by_verse
+                    st.session_state.quran_selected_verses = verses
+                    if selected_url:
+                        st.audio(selected_url, format="audio/mp3")
+                    else:
+                        st.warning(
+                            f"No original recording was returned for Ayah {selected_key} "
+                            "from this Qari."
+                        )
+                    if st.button("Play All Selected Ayahs", use_container_width=True):
+                        urls = [
+                            audio_by_verse.get(f"{surah['id']}:{ayah}")
+                            for ayah in range(start_ayah, end_ayah + 1)
+                        ]
+                        missing = [i for i, url in enumerate(urls, start=start_ayah) if not url]
+                        if missing:
+                            st.error(
+                                "Unavailable recording(s) for Ayah "
+                                + ", ".join(str(i) for i in missing)
+                            )
+                        else:
+                            with st.spinner("Loading original recitation recordings..."):
+                                parts = [fetch_quran_audio_bytes(url) for url in urls]
+                                st.session_state.quran_range_audio = join_mp3_bytes(parts)
+                            st.audio(st.session_state.quran_range_audio, format="audio/mp3")
+                    if st.button("Prepare Selected Range MP3", use_container_width=True):
+                        urls = [
+                            audio_by_verse.get(f"{surah['id']}:{ayah}")
+                            for ayah in range(start_ayah, end_ayah + 1)
+                        ]
+                        missing = [i for i, url in enumerate(urls, start=start_ayah) if not url]
+                        if missing:
+                            st.error(
+                                "Unavailable recording(s) for Ayah "
+                                + ", ".join(str(i) for i in missing)
+                            )
+                        else:
+                            with st.spinner("Preparing MP3 download..."):
+                                parts = [fetch_quran_audio_bytes(url) for url in urls]
+                                st.session_state.quran_range_audio = join_mp3_bytes(parts)
+                    if st.session_state.get("quran_range_audio"):
+                        st.download_button(
+                            "⬇️ Download Selected Range MP3",
+                            data=st.session_state.quran_range_audio,
+                            file_name=f"surah-{surah['id']}-ayah-{start_ayah}-{end_ayah}.mp3",
+                            mime="audio/mpeg",
+                            use_container_width=True,
+                        )
+            except Exception as exc:
+                st.error(f"Quran Foundation API error: {exc}")
+
+    if language != "Quran Recitation":
+        st.markdown("---")
+        generate_col, download_col = st.columns([1, 1])
+        generate_icon = theme["icons"].get("generate")
+        download_icon = theme["icons"].get("download")
+    
+        with generate_col:
+            generate_icon_col, generate_button_col = st.columns([0.12, 0.88])
+            with generate_icon_col:
+                render_button_icon("generate")
+            with generate_button_col:
+                generate_clicked = st.button("Generate Voiceover", key="generate", use_container_width=True)
+            if generate_clicked:
+                if not clean_text:
+                    st.warning("Please enter a script before generating.")
+                else:
+                    chunks = split_text_at_boundaries(clean_text)
+                    progress = st.progress(0, text="Preparing voiceover...")
+                    try:
+                        mp3_bytes = run_async(
+                            synthesize_chunks(
+                                chunks,
                                 voice_name,
                                 format_signed(pitch, "Hz"),
                                 format_signed(speed, "%"),
                                 format_signed(volume, "%"),
+                                progress,
                             )
                         )
-                    st.session_state.preview_audio = preview_bytes
-                except Exception as exc:
-                    st.error(f"Preview failed: {exc}")
-            if st.session_state.get("preview_audio"):
-                st.audio(st.session_state.preview_audio, format="audio/mp3")
-
-    st.markdown("---")
-    generate_col, download_col = st.columns([1, 1])
-    generate_icon = theme["icons"].get("generate")
-    download_icon = theme["icons"].get("download")
-
-    with generate_col:
-        generate_icon_col, generate_button_col = st.columns([0.12, 0.88])
-        with generate_icon_col:
-            render_button_icon("generate")
-        with generate_button_col:
-            generate_clicked = st.button("Generate Voiceover", key="generate", use_container_width=True)
-        if generate_clicked:
-            if not clean_text:
-                st.warning("Please enter a script before generating.")
-            else:
-                chunks = split_text_at_boundaries(clean_text)
-                progress = st.progress(0, text="Preparing voiceover...")
-                try:
-                    mp3_bytes = run_async(
-                        synthesize_chunks(
-                            chunks,
-                            voice_name,
-                            format_signed(pitch, "Hz"),
-                            format_signed(speed, "%"),
-                            format_signed(volume, "%"),
-                            progress,
+                        mp3_bytes = join_mp3_bytes(mp3_bytes)
+                        if not mp3_bytes:
+                            raise RuntimeError("The voice service returned no audio.")
+                        st.session_state.mp3_audio = mp3_bytes
+                        st.session_state.subtitle_chunks = chunks
+                        st.session_state.subtitle_duration = estimate_duration(clean_text)
+                        st.success("Voiceover generated successfully.")
+                        progress.empty()
+                    except Exception as exc:
+                        progress.empty()
+                        st.error(
+                            "Could not generate the voiceover. Check your internet connection and try again. "
+                            f"Voice service details: {exc}"
                         )
-                    )
-                    mp3_bytes = join_mp3_bytes(mp3_bytes)
-                    if not mp3_bytes:
-                        raise RuntimeError("The voice service returned no audio.")
-                    st.session_state.mp3_audio = mp3_bytes
-                    st.session_state.subtitle_chunks = chunks
-                    st.session_state.subtitle_duration = estimate_duration(clean_text)
-                    st.success("Voiceover generated successfully.")
-                    progress.empty()
-                except Exception as exc:
-                    progress.empty()
-                    st.error(
-                        "Could not generate the voiceover. Check your internet connection and try again. "
-                        f"Voice service details: {exc}"
-                    )
-
-    with download_col:
-        download_icon_col, download_label_col = st.columns([0.12, 0.88])
-        with download_icon_col:
-            render_button_icon("download")
-        with download_label_col:
-            st.markdown("### Downloads")
-
-    if st.session_state.get("mp3_audio"):
-        st.markdown("### Your audio")
-        st.audio(st.session_state.mp3_audio, format="audio/mp3")
-        safe_title = re.sub(r"[^\w\-]+", "-", theme["title"]).strip("-").lower() or "voiceover"
-        safe_voice = re.sub(r"[^A-Za-z0-9]+", "-", voice_name).strip("-").lower()
-        mp3_name = f"{safe_title}-{safe_voice}.mp3"
-        st.download_button(
-            "⬇️ Download High-Quality MP3",
-            data=st.session_state.mp3_audio,
-            file_name=mp3_name,
-            mime="audio/mpeg",
-            use_container_width=True,
-        )
-        srt = make_srt(
-            st.session_state.get("subtitle_chunks", []),
-            st.session_state.get("subtitle_duration", 1.0),
-        )
-        if srt:
+    
+        with download_col:
+            download_icon_col, download_label_col = st.columns([0.12, 0.88])
+            with download_icon_col:
+                render_button_icon("download")
+            with download_label_col:
+                st.markdown("### Downloads")
+    
+        if st.session_state.get("mp3_audio"):
+            st.markdown("### Your audio")
+            st.audio(st.session_state.mp3_audio, format="audio/mp3")
+            safe_title = re.sub(r"[^\w\-]+", "-", theme["title"]).strip("-").lower() or "voiceover"
+            safe_voice = re.sub(r"[^A-Za-z0-9]+", "-", voice_name).strip("-").lower()
+            mp3_name = f"{safe_title}-{safe_voice}.mp3"
             st.download_button(
-                "⬇️ Download SRT subtitles",
-                data=srt.encode("utf-8"),
-                file_name=mp3_name.replace(".mp3", ".srt"),
-                mime="application/x-subrip",
+                "⬇️ Download High-Quality MP3",
+                data=st.session_state.mp3_audio,
+                file_name=mp3_name,
+                mime="audio/mpeg",
                 use_container_width=True,
             )
-
+            srt = make_srt(
+                st.session_state.get("subtitle_chunks", []),
+                st.session_state.get("subtitle_duration", 1.0),
+            )
+            if srt:
+                st.download_button(
+                    "⬇️ Download SRT subtitles",
+                    data=srt.encode("utf-8"),
+                    file_name=mp3_name.replace(".mp3", ".srt"),
+                    mime="application/x-subrip",
+                    use_container_width=True,
+                )
+    
 with tab_design:
     st.header("Design Studio")
 

@@ -1,6 +1,6 @@
 # Voiceover Studio
 
-Voiceover Studio is a Streamlit app for generating natural English, Urdu and Arabic voiceovers with Microsoft Edge voices through `edge-tts`. It has no API key and is designed for Windows beginners.
+Voiceover Studio is a Streamlit app for generating natural English, Urdu and Arabic voiceovers with Microsoft Edge voices through `edge-tts`. It also includes Quran Recitation through the official Quran Foundation Content API.
 
 ## Folder structure
 
@@ -40,6 +40,23 @@ README.md
 Choose a language and voice, enter text, select a viral style or fine-tune pitch/speed/volume, then press **Generate Voiceover**. The app retries temporary network errors and creates MP3 and SRT downloads.
 
 Use the **Design** tab to upload images, choose colors, configure button icons, change the title/logo/font, and add CSS. Press **Save design** to persist `theme.json` and uploaded files locally. Export and import JSON to move designs between computers.
+
+## Quran Recitation setup
+
+Select **Quran Recitation** in the Language dropdown. The app uses the official Quran Foundation Content API for the reciter catalog, all 114 Surahs, authentic Arabic text and original per-Ayah recordings.
+
+Create a Backend/server app in the Quran Foundation Developer Console and store its credentials on the server:
+
+```toml
+# .streamlit/secrets.toml
+QF_CLIENT_ID = "YOUR_CLIENT_ID"
+QF_CLIENT_SECRET = "YOUR_CLIENT_SECRET"
+QF_ENV = "production"
+```
+
+The `.streamlit/` folder is ignored by Git. You can also use environment variables named `QF_CLIENT_ID`, `QF_CLIENT_SECRET` and `QF_ENV`. Use `production` for the complete 114-Surah dataset; `prelive` only contains Surahs 1-2 for testing.
+
+The app requests granular Client Credentials scopes for Quran text and audio. Existing credentials that hold the legacy `content` scope are supported through an automatic fallback. Never commit a Client Secret.
 
 ## Streamlit Community Cloud
 

@@ -1,9 +1,14 @@
 import asyncio
 import io
 import re
+import os
+import time
 from typing import Iterable, List
 
 import edge_tts
+import requests
+import streamlit as st
+from requests.auth import HTTPBasicAuth
 
 
 PREFERRED_VOICES = {
@@ -135,16 +140,6 @@ async def synthesize_chunks(
                 text=f"Synthesizing section {index + 1} of {total}...",
             )
     return output_parts
-# ==========================================
-# QURAN FOUNDATION API INTEGRATION
-# ==========================================
-
-import time
-import requests
-import streamlit as st
-from requests.auth import HTTPBasicAuth
-
-
 QURAN_ENVIRONMENTS = {
     "production": {
         "auth": "https://oauth2.quran.foundation",
@@ -158,12 +153,27 @@ QURAN_ENVIRONMENTS = {
 
 
 def get_quran_config():
-    client_id = st.secrets["QF_CLIENT_ID"]
-    client_secret = st.secrets["QF_CLIENT_SECRET"]
-    env = st.secrets.get("QF_ENV", "production")
+    client_id = os.getenv("QF_CLIENT_ID")
+    client_secret = os.getenv("QF_CLIENT_SECRET")
+    env = os.getenv("QF_ENV", "production")
+    try:
+        if not client_id:
+            client_id = st.secrets["QF_CLIENT_ID"]
+        if not client_secret:
+            client_secret = st.secrets["QF_CLIENT_SECRET"]
+        if "QF_ENV" in st.secrets and env == "production":
+            env = st.secrets["QF_ENV"]
+    except (KeyError, FileNotFoundError):
+        pass
+
+    if not client_id or not client_secret:
+        raise RuntimeError(
+            "Quran Foundation credentials are missing. Configure QF_CLIENT_ID and "
+            "QF_CLIENT_SECRET in environment variables or Streamlit secrets."
+        )
 
     if env not in QURAN_ENVIRONMENTS:
-        raise ValueError("Invalid Quran API environment.")
+        raise ValueError("QF_ENV must be 'production' or 'prelive'.")
 
     return (
         client_id,
@@ -174,17 +184,36 @@ def get_quran_config():
 
 @st.cache_data(ttl=3300, show_spinner=False)
 def get_quran_token(client_id, client_secret, auth_url):
-    response = requests.post(
-        f"{auth_url}/oauth2/token",
-        auth=HTTPBasicAuth(client_id, client_secret),
-        data={
-            "grant_type": "client_credentials",
-            "scope": "content.quran.read content.audio.read",
-        },
-        timeout=30,
-    )
-    response.raise_for_status()
-    return response.json()["access_token"]
+    scopes = ("content.quran.read content.audio.read", "content")
+    last_error = None
+    for scope in scopes:
+        response = requests.post(
+            f"{auth_url}/oauth2/token",
+            auth=HTTPBasicAuth(client_id, client_secret),
+            headers={"Content-Type": "application/x-www-form-urlencoded"},
+            data={
+                "grant_type": "client_credentials",
+                "scope": scope,
+            },
+            timeout=30,
+        )
+        if response.status_code == 400:
+            try:
+                error_type = response.json().get("error")
+            except ValueError:
+                error_type = None
+            if error_type == "invalid_scope" and scope != "content":
+                continue
+        try:
+            response.raise_for_status()
+        except requests.HTTPError as exc:
+            last_error = exc
+            continue
+        data = response.json()
+        if not data.get("access_token"):
+            raise RuntimeError("Quran API token response did not contain an access token.")
+        return data["access_token"]
+    raise RuntimeError(f"Quran API authentication failed: {last_error}")
 
 
 def quran_request(endpoint, params=None):
@@ -197,15 +226,18 @@ def quran_request(endpoint, params=None):
             urls["auth"],
         )
 
-        response = requests.get(
-            f"{urls['api']}/{endpoint}",
-            headers={
-                "x-auth-token": token,
-                "x-client-id": client_id,
-            },
-            params=params,
-            timeout=30,
-        )
+        try:
+            response = requests.get(
+                f"{urls['api']}/{endpoint}",
+                headers={
+                    "x-auth-token": token,
+                    "x-client-id": client_id,
+                },
+                params=params,
+                timeout=30,
+            )
+        except requests.RequestException as exc:
+            raise RuntimeError(f"Quran API connection failed: {exc}") from exc
 
         if response.status_code == 401 and attempt == 0:
             clear_token_cache = getattr(get_quran_token, "clear", None)
@@ -213,7 +245,25 @@ def quran_request(endpoint, params=None):
                 clear_token_cache()
             continue
 
-        response.raise_for_status()
+        if response.status_code == 429:
+            retry_after = response.headers.get("Retry-After", "120")
+            raise RuntimeError(
+                f"Quran API rate limit reached. Wait {retry_after} seconds before retrying."
+            )
+        if response.status_code in (500, 502, 503, 504) and attempt == 0:
+            time.sleep(1.5)
+            continue
+        if response.status_code >= 400:
+            try:
+                error = response.json()
+                error_type = error.get("type", "api_error")
+                message = error.get("message", "")
+            except ValueError:
+                error_type = "api_error"
+                message = response.text[:300]
+            raise RuntimeError(
+                f"Quran API request failed ({response.status_code}, {error_type}): {message}"
+            )
         return response.json()
 
     raise RuntimeError("Quran API authentication failed.")
@@ -237,16 +287,46 @@ def get_quran_reciters():
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def get_quran_verses(surah, start, end):
-    data = quran_request(
-        "verses/by_range",
-        {
-            "from": f"{surah}:{start}",
-            "to": f"{surah}:{end}",
-            "fields": "text_uthmani",
-            "per_page": 50,
-        },
-    )
-    return data["verses"]
+    verses = []
+    page = 1
+    while True:
+        data = quran_request(
+            "verses/by_range",
+            {
+                "from": f"{surah}:{start}",
+                "to": f"{surah}:{end}",
+                "fields": "text_uthmani",
+                "words": "false",
+                "per_page": 50,
+                "page": page,
+            },
+        )
+        verses.extend(data["verses"])
+        pagination = data.get("pagination", {})
+        if pagination.get("next_page") is None:
+            break
+        page = pagination["next_page"]
+    return verses
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def get_quran_surah_audio(reciter_id, surah):
+    audio_by_verse = {}
+    page = 1
+    while True:
+        data = quran_request(
+            f"recitations/{reciter_id}/by_chapter/{surah}",
+            {"per_page": 50, "page": page},
+        )
+        for audio_file in data.get("audio_files", []):
+            audio_by_verse[audio_file["verse_key"]] = resolve_quran_audio_url(
+                audio_file["url"]
+            )
+        pagination = data.get("pagination", {})
+        if pagination.get("next_page") is None:
+            break
+        page = pagination["next_page"]
+    return audio_by_verse
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -260,8 +340,10 @@ def get_quran_ayah_audio(reciter_id, surah, ayah):
     if not audio_files:
         return None
 
-    url = audio_files[0]["url"]
+    return resolve_quran_audio_url(audio_files[0]["url"])
 
+
+def resolve_quran_audio_url(url):
     if url.startswith("//"):
         return "https:" + url
 
@@ -272,3 +354,9 @@ def get_quran_ayah_audio(reciter_id, surah, ayah):
         return "https://" + url[7:]
 
     return "https://verses.quran.foundation/" + url.lstrip("/")
+
+
+def fetch_quran_audio_bytes(url):
+    response = requests.get(url, timeout=60)
+    response.raise_for_status()
+    return response.content
