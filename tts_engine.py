@@ -153,18 +153,26 @@ QURAN_ENVIRONMENTS = {
 
 
 def get_quran_config():
-    client_id = os.getenv("QF_CLIENT_ID")
-    client_secret = os.getenv("QF_CLIENT_SECRET")
-    env = os.getenv("QF_ENV", "production")
     try:
-        if not client_id:
-            client_id = st.secrets["QF_CLIENT_ID"]
-        if not client_secret:
-            client_secret = st.secrets["QF_CLIENT_SECRET"]
-        if "QF_ENV" in st.secrets and env == "production":
-            env = st.secrets["QF_ENV"]
-    except (KeyError, FileNotFoundError):
-        pass
+        secret_client_id = st.secrets.get("QF_CLIENT_ID")
+        secret_client_secret = st.secrets.get("QF_CLIENT_SECRET")
+        secret_env = st.secrets.get("QF_ENV")
+    except FileNotFoundError:
+        secret_client_id = None
+        secret_client_secret = None
+        secret_env = None
+
+    secret_client_id = (
+        str(secret_client_id).strip() if secret_client_id is not None else None
+    )
+    secret_client_secret = (
+        str(secret_client_secret).strip() if secret_client_secret is not None else None
+    )
+    secret_env = str(secret_env).strip() if secret_env is not None else None
+
+    client_id = secret_client_id or os.getenv("QF_CLIENT_ID")
+    client_secret = secret_client_secret or os.getenv("QF_CLIENT_SECRET")
+    env = secret_env or os.getenv("QF_ENV", "production")
 
     if not client_id or not client_secret:
         raise RuntimeError(
@@ -187,16 +195,21 @@ def get_quran_token(client_id, client_secret, auth_url):
     scopes = ("content.quran.read content.audio.read", "content")
     last_error = None
     for scope in scopes:
-        response = requests.post(
-            f"{auth_url}/oauth2/token",
-            auth=HTTPBasicAuth(client_id, client_secret),
-            headers={"Content-Type": "application/x-www-form-urlencoded"},
-            data={
-                "grant_type": "client_credentials",
-                "scope": scope,
-            },
-            timeout=30,
-        )
+        try:
+            response = requests.post(
+                f"{auth_url}/oauth2/token",
+                auth=HTTPBasicAuth(client_id, client_secret),
+                headers={"Content-Type": "application/x-www-form-urlencoded"},
+                data={
+                    "grant_type": "client_credentials",
+                    "scope": scope,
+                },
+                timeout=30,
+            )
+        except requests.RequestException as exc:
+            raise RuntimeError(
+                "Quran API authentication connection failed."
+            ) from exc
         if response.status_code == 400:
             try:
                 error_type = response.json().get("error")
@@ -213,7 +226,12 @@ def get_quran_token(client_id, client_secret, auth_url):
         if not data.get("access_token"):
             raise RuntimeError("Quran API token response did not contain an access token.")
         return data["access_token"]
-    raise RuntimeError(f"Quran API authentication failed: {last_error}")
+    if last_error is not None:
+        raise RuntimeError(
+            "Quran API authentication failed. Check the Production Client ID, "
+            "Client Secret, and environment pair in Developer Console."
+        ) from last_error
+    raise RuntimeError("Quran API authentication failed.")
 
 
 def quran_request(endpoint, params=None):

@@ -4,6 +4,7 @@ import io
 import json
 import os
 import re
+import unicodedata
 from pathlib import Path
 
 import streamlit as st
@@ -130,7 +131,9 @@ st.session_state.theme = merge_theme(st.session_state.theme)
 theme = st.session_state.theme
 apply_theme(theme)
 
-tab_create, tab_design = st.tabs(["🎙️ Studio", "🎨 Design"])
+tab_create, tab_design, tab_ai_quran = st.tabs(
+    ["🎙️ Studio", "🎨 Design", "AI Quran Recitation (Custom Studio)"]
+)
 
 with tab_create:
     try:
@@ -547,3 +550,113 @@ with tab_design:
             }
         )
         apply_theme(st.session_state.theme)
+
+with tab_ai_quran:
+    st.header("AI Quran Recitation (Custom Studio)")
+    st.markdown(
+        "Paste Quranic Arabic text with Harakat, choose a recitation mode, "
+        "and generate copyright-free AI Arabic neural voice audio."
+    )
+
+    quran_text = st.text_area(
+        "Quranic Arabic Text",
+        height=260,
+        placeholder="Paste Quranic Arabic verses with Harakat here...",
+        key="ai_quran_text",
+    )
+
+    recitation_mode = st.radio(
+        "Recitation Mode",
+        ["Simple Reading", "AI Qari Style"],
+        horizontal=True,
+        key="ai_quran_mode",
+    )
+
+    ai_qari_voices = {
+        "AI Qari 1 (Deep - Saudi)": "ar-SA-HamedNeural",
+        "AI Qari 2 (Warm - Egypt)": "ar-EG-ShakirNeural",
+        "AI Qari 3 (Resonant - UAE)": "ar-AE-HamdanNeural",
+        "AI Qari 4 (Calm - Kuwait)": "ar-KW-FahedNeural",
+        "AI Qari 5 (Clear - Qatar)": "ar-QA-MoazNeural",
+    }
+    selected_qari_label = st.selectbox(
+        "AI Qari Voice Selection",
+        list(ai_qari_voices.keys()),
+        key="ai_quran_voice",
+    )
+    selected_qari_voice = ai_qari_voices[selected_qari_label]
+
+    if "ai_quran_previous_mode" not in st.session_state:
+        st.session_state.ai_quran_previous_mode = recitation_mode
+    if st.session_state.ai_quran_previous_mode != recitation_mode:
+        if recitation_mode == "AI Qari Style":
+            st.session_state.ai_quran_pitch = -4
+            st.session_state.ai_quran_speed = -15
+        else:
+            st.session_state.ai_quran_pitch = 0
+            st.session_state.ai_quran_speed = 0
+        st.session_state.ai_quran_volume = 0
+        st.session_state.ai_quran_previous_mode = recitation_mode
+
+    if "ai_quran_pitch" not in st.session_state:
+        st.session_state.ai_quran_pitch = -4 if recitation_mode == "AI Qari Style" else 0
+    if "ai_quran_speed" not in st.session_state:
+        st.session_state.ai_quran_speed = -15 if recitation_mode == "AI Qari Style" else 0
+    if "ai_quran_volume" not in st.session_state:
+        st.session_state.ai_quran_volume = 0
+
+    pitch = st.slider(
+        "Pitch Control (Hz)",
+        -20,
+        20,
+        st.session_state.ai_quran_pitch,
+        key="ai_quran_pitch",
+    )
+    speed = st.slider(
+        "Speed / Rate Control (%)",
+        -50,
+        50,
+        st.session_state.ai_quran_speed,
+        key="ai_quran_speed",
+    )
+    volume = st.slider(
+        "Volume Control (%)",
+        -50,
+        50,
+        st.session_state.ai_quran_volume,
+        key="ai_quran_volume",
+    )
+
+    if st.button("Generate Quran Audio", use_container_width=True, key="ai_quran_generate"):
+        normalized_text = unicodedata.normalize("NFC", quran_text)
+        if not normalized_text.strip():
+            st.warning("Paste Quranic Arabic text with Harakat before generating.")
+        else:
+            try:
+                with st.spinner("Generating Quran audio..."):
+                    audio_bytes = run_async(
+                        synthesize_preview(
+                            normalized_text,
+                            selected_qari_voice,
+                            format_signed(pitch, "Hz"),
+                            format_signed(speed, "%"),
+                            format_signed(volume, "%"),
+                        )
+                    )
+                if not audio_bytes:
+                    raise RuntimeError("The voice service returned no audio.")
+                st.session_state.ai_quran_audio = audio_bytes
+                st.success("Quran audio generated successfully.")
+            except Exception as exc:
+                st.error(f"Quran audio generation failed: {exc}")
+
+    if st.session_state.get("ai_quran_audio"):
+        st.audio(st.session_state.ai_quran_audio, format="audio/mp3")
+        st.download_button(
+            "⬇️ Download Quran Audio MP3",
+            data=st.session_state.ai_quran_audio,
+            file_name="ai-quran-recitation.mp3",
+            mime="audio/mpeg",
+            use_container_width=True,
+            key="ai_quran_download",
+        )
