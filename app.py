@@ -106,7 +106,7 @@ def format_signed(value, suffix):
 
 
 def render_button_icon(icon_key):
-    icon_path_value = theme["icons"].get(icon_key)
+    icon_path_value = theme.get("icons", {}).get(icon_key)
     if not icon_path_value:
         return
     icon_path = BASE_DIR / icon_path_value
