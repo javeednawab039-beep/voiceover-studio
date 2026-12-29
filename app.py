@@ -112,6 +112,80 @@ def format_signed(value, suffix):
     return f"{number:+d}{suffix}"
 
 
+def prepare_quran_text_for_tts(text: str) -> str:
+    text = unicodedata.normalize("NFC", text or "")
+
+    text = text.replace("ﷲ", "اللَّه")
+    text = text.replace("﷽", "بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ")
+    text = text.replace("ﷺ", "صلى الله عليه وسلم")
+    text = text.replace("ﷻ", "جل جلاله")
+
+    text = re.sub(r"[\d٠-٩۰-۹]", "", text)
+    text = re.sub(r"[()\[\]{}]", "", text)
+
+    start_match = re.match(r"^\s*([^\s,،؛]+)", text)
+    if start_match:
+        start_token = start_match.group(1)
+        compact_token = unicodedata.normalize("NFC", start_token)
+        compact_token = "".join(
+            character
+            for character in compact_token
+            if unicodedata.category(character) not in {"Mn", "Mc"}
+        )
+        compact_token = compact_token.replace("ٓ", "").replace("ٕ", "")
+        compact_token = compact_token.replace("ٰ", "ا")
+        compact_token = compact_token.replace("ی", "ي").replace("ک", "ك")
+        compact_token = compact_token.replace("ۃ", "ة").replace("ہ", "ه")
+        compact_token = re.sub(r"[\u06D6-\u06ED\uFB50-\uFDFF\uFE70-\uFEFF\u0640]", "", compact_token)
+
+        muqattaat = {
+            "الم": "أَلِفْ لَامْ مِيمْ",
+            "المص": "أَلِفْ لَامْ مِيمْ صَادْ",
+            "الر": "أَلِفْ لَامْ رَا",
+            "كهيعص": "كَافْ هَا يَا عَيْنْ صَادْ",
+            "طه": "طَا هَا",
+            "يس": "يَا سِينْ",
+            "حم": "حَا مِيمْ",
+            "ق": "قَافْ",
+            "ن": "نُونْ",
+        }
+        if compact_token in muqattaat:
+            text = text[: start_match.start(1)] + muqattaat[compact_token] + text[start_match.end(1):]
+
+    exact_dagger_mappings = {
+        "الْكِتٰبُ": "الْكِتَابُ",
+        "\u0627\u0644\u0631\u0651\u064e\u062d\u0645\u0670\u0646\u0650":
+            "\u0627\u0644\u0631\u0651\u064e\u062d\u0645\u064e\u0627\u0646\u0650",
+        "ذٰلِكَ": "ذَالِكَ",
+        "عَلٰى": "عَلَى",
+        "الصَّلٰوةَ": "الصَّلَاةَ",
+        "الزَّكٰوةَ": "الزَّكَاةَ",
+        "اُولٰٓىٕكَ": "أُولَائِكَ",
+        "أُولٰٓىٕكَ": "أُولَائِكَ",
+        "اُولٰىٕكَ": "أُولَائِكَ",
+        "اُولَىٕكَ": "أُولَائِكَ",
+    }
+    for source, replacement in exact_dagger_mappings.items():
+        source = unicodedata.normalize("NFC", source)
+        replacement = unicodedata.normalize("NFC", replacement)
+        text = text.replace(source, replacement)
+
+    text = text.replace("ی", "ي").replace("ک", "ك")
+    text = text.replace("ۃ", "ة").replace("ہ", "ه")
+    text = text.replace("ٰ", "ا")
+    text = text.replace("ٓ", "").replace("ٕ", "")
+    text = text.replace("ـ", "")
+
+    text = re.sub(r"[\u06D6-\u06ED]", ", ", text)
+    text = re.sub(r"[\uFB50-\uFDFF]", "", text)
+    text = re.sub(r"[\uFE70-\uFEFF]", "", text)
+    text = re.sub(r"(?:,\s*){2,}", ", ", text)
+    text = re.sub(r"[ \t]+", " ", text)
+    text = re.sub(r"\s+,\s*", ", ", text)
+    text = re.sub(r",\s*,", ", ", text)
+    return text.strip()
+
+
 def render_button_icon(icon_key):
     icon_path_value = theme.get("icons", {}).get(icon_key)
     if not icon_path_value:
@@ -211,6 +285,9 @@ with tab_create:
         c3.metric("Est. duration", f"{estimated:.1f}s")
 
     voice_name = ""
+    pitch = 0
+    speed = 0
+    volume = 0
     with right:
         if language != "Quran Recitation":
             voice_options = PREFERRED_VOICES[language]
@@ -642,7 +719,7 @@ with tab_ai_quran:
     )
 
     if st.button("Generate Quran Audio", use_container_width=True, key="ai_quran_generate"):
-        normalized_text = unicodedata.normalize("NFC", quran_text)
+        normalized_text = prepare_quran_text_for_tts(quran_text)
         if not normalized_text.strip():
             st.warning("Paste Quranic Arabic text with Harakat before generating.")
         else:

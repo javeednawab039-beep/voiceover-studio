@@ -7,6 +7,7 @@ import unicodedata
 from typing import Iterable, List
 
 import edge_tts
+import aiohttp
 import requests
 import streamlit as st
 from edge_tts.exceptions import NoAudioReceived
@@ -123,6 +124,14 @@ async def synthesize_quran_preview(
     try:
         return await synthesize_preview(text, voice, pitch, rate, volume), False
     except NoAudioReceived:
+        raise
+    except (
+        aiohttp.ClientError,
+        ConnectionError,
+        OSError,
+        TimeoutError,
+        asyncio.TimeoutError,
+    ):
         rate_value = int(rate.rstrip("%").replace("+", ""))
         gtts_text = unicodedata.normalize("NFC", text)
         gtts_text = "".join(
