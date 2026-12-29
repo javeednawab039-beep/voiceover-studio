@@ -122,6 +122,11 @@ def prepare_quran_text_for_tts(text: str) -> str:
 
     text = re.sub(r"[\d٠-٩۰-۹]", "", text)
     text = re.sub(r"[()\[\]{}]", "", text)
+    text = re.sub(r"[-–—]", ", ", text)
+    text = re.sub(r"[\u06D6-\u06ED]", ", ", text)
+    text = re.sub(r"[\uFB50-\uFDFF]", "", text)
+    text = re.sub(r"[\uFE70-\uFEFF]", "", text)
+    text = text.replace("ـ", "")
 
     start_match = re.match(r"^\s*([^\s,،؛]+)", text)
     if start_match:
@@ -174,11 +179,7 @@ def prepare_quran_text_for_tts(text: str) -> str:
     text = text.replace("ۃ", "ة").replace("ہ", "ه")
     text = text.replace("ٰ", "ا")
     text = text.replace("ٓ", "").replace("ٕ", "")
-    text = text.replace("ـ", "")
-
-    text = re.sub(r"[\u06D6-\u06ED]", ", ", text)
-    text = re.sub(r"[\uFB50-\uFDFF]", "", text)
-    text = re.sub(r"[\uFE70-\uFEFF]", "", text)
+    text = re.sub(r"ء([َُِّْ]*)ا([َُِّْ]*)", r"أ\1أ\2", text)
     text = re.sub(r"(?:,\s*){2,}", ", ", text)
     text = re.sub(r"[ \t]+", " ", text)
     text = re.sub(r"\s+,\s*", ", ", text)
