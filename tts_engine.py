@@ -99,7 +99,9 @@ async def synthesize_preview(text: str, voice: str, pitch: str, rate: str, volum
     output = io.BytesIO()
     async for chunk in communicate.stream():
         if chunk["type"] == "audio":
-            output.write(chunk["data"])
+            data = chunk.get("data")
+            if data is not None:
+                output.write(data)
     return output.getvalue()
 
 
@@ -206,7 +208,9 @@ def quran_request(endpoint, params=None):
         )
 
         if response.status_code == 401 and attempt == 0:
-            get_quran_token.clear()
+            clear_token_cache = getattr(get_quran_token, "clear", None)
+            if clear_token_cache is not None:
+                clear_token_cache()
             continue
 
         response.raise_for_status()
