@@ -3,11 +3,14 @@ import io
 import re
 import os
 import time
+import unicodedata
 from typing import Iterable, List
 
 import edge_tts
 import requests
 import streamlit as st
+from edge_tts.exceptions import NoAudioReceived
+from gtts import gTTS
 from requests.auth import HTTPBasicAuth
 
 
@@ -108,6 +111,37 @@ async def synthesize_preview(text: str, voice: str, pitch: str, rate: str, volum
             if data is not None:
                 output.write(data)
     return output.getvalue()
+
+
+async def synthesize_quran_preview(
+    text: str,
+    voice: str,
+    pitch: str,
+    rate: str,
+    volume: str,
+) -> tuple[bytes, bool]:
+    try:
+        return await synthesize_preview(text, voice, pitch, rate, volume), False
+    except NoAudioReceived:
+        rate_value = int(rate.rstrip("%").replace("+", ""))
+        gtts_text = unicodedata.normalize("NFC", text)
+        gtts_text = "".join(
+            character
+            for character in gtts_text
+            if unicodedata.category(character) not in {"Mn", "Mc"}
+        )
+        gtts_text = gtts_text.replace("\u0671", "\u0627")
+
+        def generate_gtts_audio():
+            output = io.BytesIO()
+            gTTS(
+                text=gtts_text,
+                lang="ar",
+                slow=rate_value <= -15,
+            ).write_to_fp(output)
+            return output.getvalue()
+
+        return await asyncio.to_thread(generate_gtts_audio), True
 
 
 async def synthesize_chunks(

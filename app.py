@@ -30,6 +30,7 @@ from tts_engine import (
     split_text_at_boundaries,
     synthesize_chunks,
     synthesize_preview,
+    synthesize_quran_preview,
     get_quran_surahs,
     get_quran_reciters,
     get_quran_verses,
@@ -209,6 +210,7 @@ with tab_create:
         c2.metric("Words", f"{word_count:,}")
         c3.metric("Est. duration", f"{estimated:.1f}s")
 
+    voice_name = ""
     with right:
         if language != "Quran Recitation":
             voice_options = PREFERRED_VOICES[language]
@@ -292,11 +294,23 @@ with tab_create:
                 )
                 surah = surah_options[selected_surah_label]
                 ayah_count = surah["verses_count"]
-                start_ayah = st.number_input(
-                    "Starting Ayah", min_value=1, max_value=ayah_count, value=1, step=1
+                start_ayah = int(
+                    st.number_input(
+                        "Starting Ayah",
+                        min_value=1,
+                        max_value=ayah_count,
+                        value=1,
+                        step=1,
+                    )
                 )
-                end_ayah = st.number_input(
-                    "Ending Ayah", min_value=1, max_value=ayah_count, value=1, step=1
+                end_ayah = int(
+                    st.number_input(
+                        "Ending Ayah",
+                        min_value=1,
+                        max_value=ayah_count,
+                        value=1,
+                        step=1,
+                    )
                 )
                 if start_ayah > end_ayah:
                     st.error("Starting Ayah must be less than or equal to Ending Ayah.")
@@ -634,8 +648,8 @@ with tab_ai_quran:
         else:
             try:
                 with st.spinner("Generating Quran audio..."):
-                    audio_bytes = run_async(
-                        synthesize_preview(
+                    audio_bytes, fallback_used = run_async(
+                        synthesize_quran_preview(
                             normalized_text,
                             selected_qari_voice,
                             format_signed(pitch, "Hz"),
@@ -646,6 +660,12 @@ with tab_ai_quran:
                 if not audio_bytes:
                     raise RuntimeError("The voice service returned no audio.")
                 st.session_state.ai_quran_audio = audio_bytes
+                if fallback_used:
+                    st.warning(
+                        "Edge TTS returned no Arabic audio, so gTTS fallback was used. "
+                        "The selected AI Qari voice, pitch and volume controls cannot "
+                        "be applied to the gTTS fallback."
+                    )
                 st.success("Quran audio generated successfully.")
             except Exception as exc:
                 st.error(f"Quran audio generation failed: {exc}")
