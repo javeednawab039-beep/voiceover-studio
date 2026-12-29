@@ -73,10 +73,15 @@ def apply_theme(theme: dict) -> None:
     theme = merge_theme(theme)
 
     base = Path(__file__).resolve().parent
-    if background and background.exists():
+    bg_css = ""
+    background_path = Path(theme["background_image"])
+    if not background_path.is_absolute():
+        background_path = base / background_path
+
+    if background_path.exists():
         import base64
 
-        encoded = base64.b64encode(background.read_bytes()).decode("ascii")
+        encoded = base64.b64encode(background_path.read_bytes()).decode("ascii")
         opacity = theme["background_darkness"] / 100
         bg_css = (
             f"""
