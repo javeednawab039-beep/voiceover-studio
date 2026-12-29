@@ -128,6 +128,18 @@ def prepare_quran_text_for_tts(text: str) -> str:
     text = re.sub(r"[\uFE70-\uFEFF]", "", text)
     text = text.replace("ـ", "")
 
+    muqattaat_patterns = {
+        r"(?<!\S)ا[َُِّْٓ]*ل[َُِّْٓ]*م[َُِّْٓ]*(?!\S)": "أَلِفْ لَامْ مِيمْ",
+        r"(?<!\S)ا[َُِّْٓ]*ل[َُِّْٓ]*م[َُِّْٓ]*ص[َُِّْٓ]*(?!\S)": "أَلِفْ لَامْ مِيمْ صَادْ",
+        r"(?<!\S)ا[َُِّْٓ]*ل[َُِّْٓ]*ر[َُِّْٓ]*(?!\S)": "أَلِفْ لَامْ رَا",
+        r"(?<!\S)ك[َُِّْٓ]*ه[َُِّْٓ]*ي[َُِّْٓ]*ع[َُِّْٓ]*ص[َُِّْٓ]*(?!\S)": "كَافْ هَا يَا عَيْنْ صَادْ",
+        r"(?<!\S)ط[َُِّْٓ]*ه[َُِّْٓ]*(?!\S)": "طَا هَا",
+        r"(?<!\S)ي[َُِّْٓ]*س[َُِّْٓ]*(?!\S)": "يَا سِينْ",
+        r"(?<!\S)ح[َُِّْٓ]*م[َُِّْٓ]*(?!\S)": "حَا مِيمْ",
+    }
+    for pattern, replacement in muqattaat_patterns.items():
+        text = re.sub(pattern, replacement, text)
+
     start_match = re.match(r"^\s*([^\s,،؛]+)", text)
     if start_match:
         start_token = start_match.group(1)
@@ -180,6 +192,27 @@ def prepare_quran_text_for_tts(text: str) -> str:
     text = text.replace("ٰ", "ا")
     text = text.replace("ٓ", "").replace("ٕ", "")
     text = re.sub(r"ء([َُِّْ]*)ا([َُِّْ]*)", r"أ\1أ\2", text)
+    text = text.replace(unicodedata.normalize("NFC", "وَّ"), "وَ")
+    text = re.sub(
+        r"([ًٌٍ])(\s*)([ويرل])([َُِّْ]*?)\u0651(?=[َُِّْ]*)",
+        r"\1\2\3\4",
+        text,
+    )
+    text = re.sub(
+        r"نْ(\s*)([ويرل])([َُِّْ]*?)\u0651(?=[َُِّْ]*)",
+        r"نْ\1\2\3",
+        text,
+    )
+    text = re.sub(
+        r"([ًٌٍ])(\s*)([ويرل])([َُِْ])\u0651",
+        r"\1\2\3\4",
+        text,
+    )
+    text = re.sub(
+        r"نْ(\s*)([ويرل])([َُِْ])\u0651",
+        r"نْ\1\2\3",
+        text,
+    )
     text = re.sub(r"(?:,\s*){2,}", ", ", text)
     text = re.sub(r"[ \t]+", " ", text)
     text = re.sub(r"\s+,\s*", ", ", text)
