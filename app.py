@@ -182,54 +182,53 @@ with tab_create:
 
     with right:
         language = st.selectbox("Language", ["English", "Urdu", "Arabic"])
-        else:
-            # Yahan existing voice selection ka code aayega
-            voice_label = st.selectbox(
-                "Voice",
-                list(voice_options.keys()),
-                format_func=lambda label: f"{label}",
-            )
-            voice_name = voice_options[voice_label]
+        voice_options = PREFERRED_VOICES[language]
+        voice_label = st.selectbox(
+            "Voice",
+            list(voice_options.keys()),
+            format_func=lambda label: f"{label}",
+        )
+        voice_name = voice_options[voice_label]
 
-            preset_name = st.selectbox("Select Viral Style", list(PRESETS.keys()), key="preset_name")
-            preset = PRESETS[preset_name]
-            if "active_preset" not in st.session_state:
-                st.session_state.active_preset = preset_name
-            if st.session_state.active_preset != preset_name:
-                st.session_state.pitch = preset["pitch"]
-                st.session_state.speed = preset["rate"]
-                st.session_state.volume = preset["volume"]
-                st.session_state.active_preset = preset_name
+        preset_name = st.selectbox("Select Viral Style", list(PRESETS.keys()), key="preset_name")
+        preset = PRESETS[preset_name]
+        if "active_preset" not in st.session_state:
+            st.session_state.active_preset = preset_name
+        if st.session_state.active_preset != preset_name:
+            st.session_state.pitch = preset["pitch"]
+            st.session_state.speed = preset["rate"]
+            st.session_state.volume = preset["volume"]
+            st.session_state.active_preset = preset_name
 
-            pitch = st.slider("Pitch (Hz)", -20, 10, st.session_state.get("pitch", preset["pitch"]), key="pitch")
-            speed = st.slider("Speed (%)", -25, 25, st.session_state.get("speed", preset["rate"]), key="speed")
-            volume = st.slider("Volume (%)", -50, 50, st.session_state.get("volume", preset["volume"]), key="volume")
+        pitch = st.slider("Pitch (Hz)", -20, 10, st.session_state.get("pitch", preset["pitch"]), key="pitch")
+        speed = st.slider("Speed (%)", -25, 25, st.session_state.get("speed", preset["rate"]), key="speed")
+        volume = st.slider("Volume (%)", -50, 50, st.session_state.get("volume", preset["volume"]), key="volume")
 
-            st.markdown("**Voice preview**")
-            preview_icon_col, preview_button_col = st.columns([0.15, 0.85])
-            with preview_icon_col:
-                render_button_icon("preview")
-            with preview_button_col:
-                preview_button = st.button("🔊 Preview voice", use_container_width=True)
-            if preview_button:
-                if not clean_text:
-                    st.warning("Write a little text first to preview the voice.")
-                else:
-                    preview = preview_text(clean_text)
-                    try:
-                        with st.spinner("Loading voice preview..."):
-                            preview_bytes = run_async(
-                                synthesize_preview(
-                                    preview,
-                                    voice_name,
-                                    format_signed(pitch, "Hz"),
-                                    format_signed(speed, "%"),
-                                    format_signed(volume, "%"),
-                                )
+        st.markdown("**Voice preview**")
+        preview_icon_col, preview_button_col = st.columns([0.15, 0.85])
+        with preview_icon_col:
+            render_button_icon("preview")
+        with preview_button_col:
+            preview_button = st.button("🔊 Preview voice", use_container_width=True)
+        if preview_button:
+            if not clean_text:
+                st.warning("Write a little text first to preview the voice.")
+            else:
+                preview = preview_text(clean_text)
+                try:
+                    with st.spinner("Loading voice preview..."):
+                        preview_bytes = run_async(
+                            synthesize_preview(
+                                preview,
+                                voice_name,
+                                format_signed(pitch, "Hz"),
+                                format_signed(speed, "%"),
+                                format_signed(volume, "%"),
                             )
-                        st.session_state.preview_audio = preview_bytes
-                    except Exception as exc:
-                        st.error(f"Preview failed: {exc}")
+                        )
+                    st.session_state.preview_audio = preview_bytes
+                except Exception as exc:
+                    st.error(f"Preview failed: {exc}")
             if st.session_state.get("preview_audio"):
                 st.audio(st.session_state.preview_audio, format="audio/mp3")
 
