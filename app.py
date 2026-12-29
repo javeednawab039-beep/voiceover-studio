@@ -184,7 +184,6 @@ with tab_create:
         language = st.selectbox("Language", ["English", "Urdu", "Arabic"])
         else:
             # Yahan existing voice selection ka code aayega
-            voice_options = PREFERRED_VOICES[language]
             voice_label = st.selectbox(
                 "Voice",
                 list(voice_options.keys()),
