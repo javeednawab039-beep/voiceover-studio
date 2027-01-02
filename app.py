@@ -37,26 +37,57 @@ from tts_engine import (
     get_quran_surah_audio,
     fetch_quran_audio_bytes,
 )
-
+import streamlit.components.v1 as components
 
 st.set_page_config(
-    page_title=" Soni free Voice Studio",
-    
-
+    page_title="Soni Free Voice Studio - AI Voiceover & Quran Recitation",
     page_icon="🎙️",
     layout="wide",
 )
-# SEO Description
-st.header(
-    "Free VOICE – Urdu, English & Arabic"
-)
 
-st.text(
-    "You can create voiceovers for up to 10 hours without any issues."
-    "Create natural AI voiceovers online. Convert text into "
-    "audio, generate Urdu, English and Arabic voiceovers, "
-    "download MP3 files and explore Quran recitation."
+# --- SAFE SEO & GOOGLE SEARCH CONSOLE CODE ---
+try:
+    components.html(
+        """
+        <script>
+            try {
+                const head = window.parent.document.head;
+                
+                // Meta Description
+                let desc = window.parent.document.querySelector('meta[name="description"]');
+                if (!desc) {
+                    desc = window.parent.document.createElement('meta');
+                    desc.name = "description";
+                    head.appendChild(desc);
+                }
+                desc.content = "Create free, natural AI voiceovers up to 10 hours in Urdu, English, and Arabic. Download MP3s, SRT subtitles, and explore Quran recitation online.";
+
+                // Google Search Console Verification Tag
+                let gsc = window.parent.document.querySelector('meta[name="google-site-verification"]');
+                if (!gsc) {
+                    gsc = window.parent.document.createElement('meta');
+                    gsc.name = "google-site-verification";
+                    gsc.content = "YAHAN_APNA_GOOGLE_CODE_DALEIN";
+                    head.appendChild(gsc);
+                }
+            } catch (e) {}
+        </script>
+        """,
+        height=0,
+        width=0,
+    )
+except Exception:
+    pass
+
+# SEO Friendly Visible Heading & Text
+st.markdown(
+    """
+    # Free AI Voiceover Studio – Urdu, English & Arabic
+    Create natural AI voiceovers for up to 10 hours without any issues. Convert text into realistic audio, 
+    generate Urdu, English, and Arabic voiceovers, download MP3 & SRT files, and explore authentic Quran recitation.
+    """
 )
+# --- END SEO CODE ---
 
 BASE_DIR = Path(__file__).resolve().parent
 ASSETS_DIR = BASE_DIR / "assets"
