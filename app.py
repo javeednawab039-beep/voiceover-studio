@@ -45,7 +45,7 @@ st.set_page_config(
     layout="wide",
 )
 
-# --- SAFE SEO & GOOGLE SEARCH CONSOLE CODE ---
+# --- SAFE SEO, SEARCH CONSOLE & GOOGLE ANALYTICS CODE ---
 try:
     components.html(
         """
@@ -53,7 +53,7 @@ try:
             try {
                 const head = window.parent.document.head;
                 
-                // Meta Description
+                // 1. Meta Description
                 let desc = window.parent.document.querySelector('meta[name="description"]');
                 if (!desc) {
                     desc = window.parent.document.createElement('meta');
@@ -62,13 +62,30 @@ try:
                 }
                 desc.content = "Create free, natural AI voiceovers up to 10 hours in Urdu, English, and Arabic. Download MP3s, SRT subtitles, and explore Quran recitation online.";
 
-                // Google Search Console Verification Tag
+                // 2. Google Search Console Verification Tag
                 let gsc = window.parent.document.querySelector('meta[name="google-site-verification"]');
                 if (!gsc) {
                     gsc = window.parent.document.createElement('meta');
                     gsc.name = "google-site-verification";
-                    gsc.content = "<meta name="google-site-verification" content="BFh3zvYRSC2wLtX-wVoGmDzWZfSh5gRXDUvck_hFDXs" />";
+                    gsc.content = "BFh3zvYRSC2wLtX-wVoGmDzWZfSh5gRXDUvck_hFDXs";
                     head.appendChild(gsc);
+                }
+
+                // 3. Google Analytics (GA4)
+                if (!window.parent.document.querySelector('script[src*="googletagmanager.com"]')) {
+                    const gaScript = window.parent.document.createElement('script');
+                    gaScript.async = true;
+                    gaScript.src = "https://googletagmanager.com";
+                    head.appendChild(gaScript);
+
+                    const gaConfig = window.parent.document.createElement('script');
+                    gaConfig.innerHTML = `
+                        window.dataLayer = window.dataLayer || [];
+                        function gtag(){dataLayer.push(arguments);}
+                        gtag('js', new Date());
+                        gtag('config', 'G-HYBSK5CVQ9');
+                    `;
+                    head.appendChild(gaConfig);
                 }
             } catch (e) {}
         </script>
