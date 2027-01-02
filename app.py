@@ -67,7 +67,7 @@ try:
                 if (!gsc) {
                     gsc = window.parent.document.createElement('meta');
                     gsc.name = "google-site-verification";
-                    gsc.content = "YAHAN_APNA_GOOGLE_CODE_DALEIN";
+                    gsc.content = "<meta name="google-site-verification" content="BFh3zvYRSC2wLtX-wVoGmDzWZfSh5gRXDUvck_hFDXs" />";
                     head.appendChild(gsc);
                 }
             } catch (e) {}
