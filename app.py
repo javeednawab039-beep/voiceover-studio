@@ -41,6 +41,17 @@ from tts_engine import (
 
 st.set_page_config(
     page_title="Voiceover Studio",
+    
+# SEO Description
+st.header(
+    "Free AI Voiceover Generator – Urdu, English & Arabic"
+)
+
+st.text(
+    "Create natural AI voiceovers online. Convert text into "
+    "audio, generate Urdu, English and Arabic voiceovers, "
+    "download MP3 files and explore Quran recitation."
+)
     page_icon="🎙️",
     layout="wide",
 )
