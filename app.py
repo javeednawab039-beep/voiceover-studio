@@ -75,7 +75,7 @@ try:
                 if (!window.parent.document.querySelector('script[src*="googletagmanager.com"]')) {
                     const gaScript = window.parent.document.createElement('script');
                     gaScript.async = true;
-                    gaScript.src = "https://googletagmanager.com";
+                    gaScript.src = "https://www.googletagmanager.com" + "/gtag/js?id=G-S208VXLZWX";
                     head.appendChild(gaScript);
 
                     const gaConfig = window.parent.document.createElement('script');
@@ -83,7 +83,7 @@ try:
                         window.dataLayer = window.dataLayer || [];
                         function gtag(){dataLayer.push(arguments);}
                         gtag('js', new Date());
-                        gtag('config', 'G-HYBSK5CVQ9');
+                        gtag('config', 'G-S208VXLZWX');
                     `;
                     head.appendChild(gaConfig);
                 }
